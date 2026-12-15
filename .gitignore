@@ -36,6 +36,10 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
+# QA-Artefakte
+.qa-out/
+.tmp-*/
+
 # generated native folders
 /ios
 /android
