@@ -15,6 +15,9 @@ import {
 import { CATEGORIES, AppEvent } from "../../src/lib/types";
 import { proposeReschedule, loadWarning } from "../../src/lib/scheduler";
 import { computeRecovery } from "../../src/lib/recovery";
+import { dayOccurrences } from "../../src/lib/repeats";
+import { buildBlock, blockSummary } from "../../src/lib/mobility";
+import { sleepCoachAdvice } from "../../src/lib/sleepCoach";
 
 export default function Dashboard() {
   const db = useDB();
@@ -28,10 +31,10 @@ export default function Dashboard() {
   const [selected, setSelected] = useState<number | null>(null);
 
   const todayEvents = useMemo(
-    () => db.events
-      .filter(e => iso(fromISODatetime(e.start)) === today)
+    () => dayOccurrences(new Date(), db.events, db.subjects)
+      .filter(e => !e.id.includes("@") || iso(fromISODatetime(e.start)) === today)
       .sort((a, b) => fromISODatetime(a.start).getTime() - fromISODatetime(b.start).getTime()),
-    [db.events, today],
+    [db.events, db.subjects, today],
   );
 
   const nextEvent = todayEvents.find(e => !e.done && fromISODatetime(e.start) >= now);
@@ -60,6 +63,7 @@ export default function Dashboard() {
     if (flexible.length === 0) setProposals([]);
     else setProposals(proposeReschedule(flexible[0], {
       events: db.events,
+      subjects: db.subjects,
       bedTime: db.settings.bedTime,
       wakeTime: db.settings.wakeTime,
     }));
@@ -147,10 +151,44 @@ export default function Dashboard() {
         onPress={() => router.push("/recovery")}
       />
 
+      {/* Mobilitäts-Block für den nächsten Termin */}
+      {nextEvent ? (() => {
+        const block = buildBlock(nextEvent, {
+          travelThereMin: db.settings.travelThereMin ?? 35,
+          changeMin: db.settings.changeMin ?? 10,
+          showerMin: db.settings.showerMin ?? 15,
+          travelBackMin: db.settings.travelBackMin ?? 35,
+        });
+        return (
+          <NextCard
+            eyebrow="Mobilität – ganzer Block"
+            dateLine={blockSummary(block)}
+            pill={`${block.totalMin} Min.`}
+            accentColor={colors.rowing}
+            meta={[`Abfahrt ${fmtTime(block.departure)} · zurück ${fmtTime(block.backHome)}`]}
+          />
+        );
+      })() : null}
+
+      {/* Schlaf-Rhythmus-Coach */}
+      {(() => {
+        const adv = sleepCoachAdvice(db, db.settings.goalBedTime ?? db.settings.bedTime);
+        if (!adv.nextStep && adv.minutesToGoal === 0) return null;
+        return (
+          <NextCard
+            eyebrow="Schlaf-Rhythmus-Coach"
+            dateLine={adv.nextStep ? `Nächster Schritt: ${adv.nextStep}` : `Erst stabilisieren (${adv.adherenceLast7.onTime}/${adv.adherenceLast7.total})`}
+            pill={adv.nextStep ? "Schritt möglich" : "Warten"}
+            accentColor={colors.sleep}
+            meta={[adv.reason]}
+          />
+        );
+      })()}
+
       {/* Tagesübersicht als BlockRows (.blk) */}
       <View style={s.sectionHead}>
         <Eyebrow>Heute</Eyebrow>
-        <Text style={s.link} onPress={() => router.push("/calendar")}>Kalender â†’</Text>
+        <Text style={s.link} onPress={() => router.push("/calendar")}>Kalender →</Text>
       </View>
       {todayEvents.length === 0 ? (
         <Text style={s.dim}>Keine Termine eingetragen.</Text>
@@ -173,7 +211,7 @@ export default function Dashboard() {
       {/* Aufgaben */}
       <View style={s.sectionHead}>
         <Eyebrow>Anstehende Aufgaben</Eyebrow>
-        <Text style={s.link} onPress={() => router.push("/profile")}>Alle â†’</Text>
+        <Text style={s.link} onPress={() => router.push("/profile")}>Alle →</Text>
       </View>
       {openTasks.length === 0 ? (
         <Text style={s.dim}>Alles abgehakt. ðŸ’ª</Text>

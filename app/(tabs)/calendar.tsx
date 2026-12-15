@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, spacing, radius, typography } from "../../src/theme";
 import { Card, Section, Button, Pill, EmptyState } from "../../src/components/ui";
 import { glyphFor } from "../../src/components/icons";
+import { dayOccurrences } from "../../src/lib/repeats";
 import {
   useDB, addEvent, deleteEvent, updateEvent, toggleTask, addTask,
 } from "../../src/lib/store";
@@ -25,7 +26,7 @@ export default function CalendarScreen() {
   const days = useMemo(() => Array.from({ length: mode === "day" ? 1 : 7 }, (_, i) => addDays(mode === "day" ? anchor : weekStart, i)), [anchor, weekStart, mode]);
 
   const eventsFor = (d: Date) =>
-    db.events.filter(e => iso(fromISODatetime(e.start)) === iso(d))
+    dayOccurrences(d, db.events, db.subjects)
       .sort((a, b) => fromISODatetime(a.start).getTime() - fromISODatetime(b.start).getTime());
 
   return (

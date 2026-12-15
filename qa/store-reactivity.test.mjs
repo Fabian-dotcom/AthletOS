@@ -18,11 +18,12 @@ const src = readFileSync(join(root, "src/lib/store.ts"), "utf8")
     "const AppState: any = { addEventListener: () => ({ remove: () => {} }) };")
   .replace("import { useSyncExternalStore } from 'react';",
     "const useSyncExternalStore: any = () => {};")
-  .replace("from './types'", "from '../src/lib/types'");
+  .replace("from './types'", "from '../src/lib/types'")
+  .replace("from './repeats'", "from '../src/lib/repeats'");
 mkdirSync(join(root, ".qa-out-store"), { recursive: true });
 writeFileSync(join(root, ".qa-out-store/store.testable.ts"), src);
 execSync(
-  `npx tsc --ignoreConfig .qa-out-store/store.testable.ts src/lib/types.ts src/lib/date.ts --outDir .qa-out-store/out --module commonjs --target es2020 --moduleResolution bundler --skipLibCheck --esModuleInterop --ignoreDeprecations 6.0 --noImplicitAny false`,
+  `npx tsc --ignoreConfig .qa-out-store/store.testable.ts src/lib/types.ts src/lib/date.ts src/lib/repeats.ts src/lib/scheduler.ts --outDir .qa-out-store/out --module commonjs --target es2020 --moduleResolution bundler --skipLibCheck --esModuleInterop --ignoreDeprecations 6.0 --noImplicitAny false`,
   { stdio: "inherit", cwd: root },
 );
 

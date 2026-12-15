@@ -195,15 +195,24 @@ an `src/lib/store.ts` angedockt werden, ohne die UI anzupassen.
 
 - [x] Phase 1: Designsystem, Navigation, Dashboard
 - [x] Phase 2: Kalender, Termine (fest/flexibel), Wochenansicht
-- [x] Phase 3: Trainingsmodul, Ernährung, Schlaf, Aufgaben
+- [x] Phase 1-Fixes: reaktiver Store, Persistenz-Backup, Garmin-Import, Encoding, Tooling (v1.1.1)
+- [x] Phase 2: Wiederkehrende Termine & Stundenplan-Expansion (repeats.ts, v1.2.0)
+- [x] Phase 2: Mobilitätsmodul (Block: Abfahrt→Anfahrt→Umziehen→Training→Duschen→Rückfahrt)
+- [x] Phase 2: Schlaf-Rhythmus-Coach (15-Min-Schritte, Stabilisierungs-Regel)
+- [x] Phase 2: Krafttraining-Planverwaltung (Übungen, Sätze, Gewichte → Training loggen)
+- [x] Phase 2: Ernährung v2 (Rezepte → Einkaufsliste)
+- [x] Phase 2: Progress Center (3/6/12 Monate, 5-km-Verlauf, Kraft-Volumen, Wochenkm)
+- [x] Phase 2: Lokale Benachrichtigungen (expo-notifications)
+- [x] Trainingsmodul, Ernährung, Schlaf, Aufgaben
 - [x] Diagramme & Statistiken
 - [x] AI Bridge (athletic-os JSON v1) + Plan Studio (Import/Export/Validierung)
-- [x] Smart Scheduler (Konfliktprüfung für Plan-Imports)
+- [x] Smart Scheduler (Konfliktprüfung für Plan-Imports, inkl. Wiederholungen & Stundenplan)
 - [x] Recovery Center (Check-in, Erholungsscore, Empfehlungen)
 - [x] Dashboard im SaniAlarmPlaner-Layout (Stat-Kacheln, Hero-Card, Banner, .blk-Zeilen)
-- [ ] Phase 4: Supabase Auth + Cloud-Sync
-- [ ] Phase 5: Google Calendar API (bidirektional, OAuth via Edge Functions)
-- [ ] Phase 6: Benachrichtigungen (expo-notifications), KI-Assistent
+- [ ] Phase 3: Wochenplaner-UI mit FIX/FLEXIBLE/OPTIONAL-Typen
+- [ ] Phase 4: Supabase Auth + Cloud-Sync (Backend-Wendepunkt)
+- [ ] Phase 5: Google Calendar API (OAuth via Edge Functions)
+- [ ] Phase 6: Health Connect statt Garmin-Direktanbindung (Doku-Prüfung ausstehend)
 - [ ] Android-Widgets (Nothing Phone)
 
 ## Offen (nicht simuliert)

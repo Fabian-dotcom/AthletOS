@@ -68,7 +68,7 @@ export default function ProfileScreen() {
         title="Schlaf"
         action={
           <Text style={s.link} onPress={() => setSleepOpen(true)}>
-            Eintragen â†’
+            Eintragen →
           </Text>
         }
       >
@@ -134,15 +134,35 @@ export default function ProfileScreen() {
         )}
       </Section>
 
-      {/* Plan Studio & Recovery */}
+      {/* Module */}
+      <Section title="Module">
+        <Card onPress={() => router.push("/strength")} style={s.rowCard}>
+          <Text style={s.itemTitle}>🏋️  Krafttraining-Pläne</Text>
+          <Text style={s.dim}>Pläne mit Übungen, Sätzen & Gewichten – als Training loggen</Text>
+        </Card>
+        <Card onPress={() => router.push("/nutrition")} style={s.rowCard}>
+          <Text style={s.itemTitle}>🍎  Ernährung</Text>
+          <Text style={s.dim}>Rezepte & Einkaufsliste – Energie fürs Training, ohne Defizitlogik</Text>
+        </Card>
+        <Card onPress={() => router.push("/timetable")} style={s.rowCard}>
+          <Text style={s.itemTitle}>🎓  Stundenplan</Text>
+          <Text style={s.dim}>Fächer mit Pausen-Regel (z. B. Rudern ab März inaktiv)</Text>
+        </Card>
+        <Card onPress={() => router.push("/progress")} style={s.rowCard}>
+          <Text style={s.itemTitle}>📈  Progress Center</Text>
+          <Text style={s.dim}>5-km-Verlauf, Kraft-Volumen, Wochenkilometer – 3/6/12 Monate</Text>
+        </Card>
+      </Section>
+
+      {/* AI Coach & Recovery */}
       <Section title="AI Coach & System">
         <Card onPress={() => router.push("/ai-coach")} style={s.rowCard}>
-          <Text style={s.itemTitle}>ðŸ¤–  AI Coach</Text>
+          <Text style={s.itemTitle}>🤖  AI Coach</Text>
           <Text style={s.dim}>Export/Import (athletic-os JSON), Quick Export, Garmin-Daten, Importhistorie & Planversionen</Text>
         </Card>
         <Card onPress={() => router.push("/recovery")} style={s.rowCard}>
-          <Text style={s.itemTitle}>ðŸ’š  Recovery Center</Text>
-          <Text style={s.dim}>Tägliches Check-in: Schlaf, Müdigkeit, Muskelkater â†’ Erholungsscore</Text>
+          <Text style={s.itemTitle}>💚  Recovery Center</Text>
+          <Text style={s.dim}>Tägliches Check-in: Schlaf, Müdigkeit, Muskelkater → Erholungsscore</Text>
         </Card>
       </Section>
 

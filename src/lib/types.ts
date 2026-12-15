@@ -74,6 +74,52 @@ export interface Meal {
   calories?: number;
 }
 
+/* ---------- Ernährung v2: Rezepte & Einkaufsliste ---------- */
+
+export interface Recipe {
+  id: string;
+  title: string;
+  /** Zutaten als freier Text (Menge + Name), z. B. "200g Haferflocken" */
+  ingredients: string[];
+  steps?: string;
+  /** Für welche Mahlzeit geeignet */
+  slot: Meal['slot'] | 'any';
+  /** Portionen, auf die die Zutatenmengen ausgelegt sind */
+  servings?: number;
+  notes?: string;
+}
+
+export interface ShoppingItem {
+  id: string;
+  title: string;
+  done: boolean;
+  /** Zugehöriges Rezept (optional) */
+  recipeId?: string;
+}
+
+/* ---------- Krafttraining v2: Workout-Pläne ---------- */
+
+export interface WorkoutPlanExercise {
+  id: string;
+  name: string;
+  sets: number;
+  reps: number;
+  /** Zielgewicht in kg (0 = Körpergewicht) */
+  targetWeight: number;
+  restSec?: number;
+  notes?: string;
+}
+
+export interface WorkoutPlan {
+  id: string;
+  title: string;
+  /** Wochentag 0=So..6=Sa, an dem der Plan steht (optional) */
+  dayOfWeek?: number;
+  focus?: string;             // z. B. "Push", "Rücken"
+  exercises: WorkoutPlanExercise[];
+  createdAt: string;
+}
+
 export interface SleepRecord {
   id: string;
   date: string;
@@ -119,6 +165,13 @@ export interface Settings {
   weeklyProjectGoalHours: number;
   notificationsEnabled: boolean;
   mealReminders: boolean;
+  /** Schlaf-Rhythmus-Coach: Wunsch-Schlafenszeit (kann früher als bedTime sein) */
+  goalBedTime?: string;
+  /** Mobilität: Fahrtzeiten in Minuten */
+  travelThereMin?: number;
+  travelBackMin?: number;
+  changeMin?: number;
+  showerMin?: number;
 }
 
 export interface AthleteDB {
@@ -133,6 +186,11 @@ export interface AthleteDB {
   settings: Settings;
   /** Tägliches Recovery-Check-in (Recovery Center) */
   recovery?: RecoveryEntryLite[];
+  /** Ernährung v2 */
+  recipes?: Recipe[];
+  shopping?: ShoppingItem[];
+  /** Krafttraining v2 */
+  workoutPlans?: WorkoutPlan[];
 }
 
 export interface RecoveryEntryLite {
@@ -178,7 +236,15 @@ export const DEFAULT_SETTINGS: Settings = {
   weeklyProjectGoalHours: 8,
   notificationsEnabled: true,
   mealReminders: true,
+  goalBedTime: '22:45',
+  travelThereMin: 35,
+  travelBackMin: 35,
+  changeMin: 10,
+  showerMin: 15,
 };
+
+export const SUBJECT_PAUSED_MONTH_KEY = 'subjectPausedMonth';
+export const SUBJECT_ACTIVE_FROM_KEY = 'subjectActiveFromMonth';
 
 export const emptyDB = (): AthleteDB => ({
   version: DB_VERSION,

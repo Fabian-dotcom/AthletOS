@@ -6,7 +6,7 @@
  *  - Export: Profil, Trainingshistorie, Kalender (als "bundle")
  *
  * Designprinzipien:
- *  - Import überschreibt NIE ungefragt bestehende Daten â†’ alle Funktionen
+ *  - Import überschreibt NIE ungefragt bestehende Daten → alle Funktionen
  *    liefern Vorschau-Objekte, die Übernahme passiert explizit.
  *  - Alle Felder großzügig validiert, damit ChatGPT-Ausgaben robust importierbar sind.
  */
@@ -89,7 +89,7 @@ export interface AOSBundle {
   };
 }
 
-/* ================= Export (App â†’ ChatGPT) ================= */
+/* ================= Export (App → ChatGPT) ================= */
 
 export function exportProfile(db: AthleteDB): string {
   return JSON.stringify({
@@ -338,7 +338,7 @@ export function planToMeals(plan: MealPlan, startDate: Date): Meal[] {
   return meals;
 }
 
-/** Wochenplan â†’ Termine (flexibel per Item, optional â†’ mit Hinweis). */
+/** Wochenplan → Termine (flexibel per Item, optional → mit Hinweis). */
 export function weeklyPlanToEvents(plan: WeeklyPlan, startDate: Date): AppEvent[] {
   return plan.items.map(it => {
     const dayIdx = parseDayToIndex(it.day);

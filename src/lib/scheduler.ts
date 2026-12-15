@@ -8,8 +8,9 @@
  * - Regeneration hat Vorrang: keine Simulation, nur Vorschläge bis zur
  *   Bestätigung durch den Nutzer ("Tag neu planen"-Flow).
  */
-import { AppEvent, CATEGORIES } from './types';
+import { AppEvent, SchoolSubject } from './types';
 import { fromISODatetime, toISODatetime, iso, addDays, timeOn } from './date';
+import { dayOccurrences, SubjectOptions } from './repeats';
 
 export interface Proposal {
   event: AppEvent;
@@ -20,8 +21,12 @@ export interface Proposal {
 
 export interface RescheduleContext {
   events: AppEvent[];
+  subjects?: SchoolSubject[];
+  subjectOptions?: Record<string, SubjectOptions>;
   bedTime: string;
   wakeTime: string;
+  /** Mobilität: Hin-/Rückfahrt + Umziehen in Minuten (vom Gym-Termin abgezogen) */
+  travelMinutes?: number;
 }
 
 function freeGaps(day: Date, events: AppEvent[], wake: string, bed: string) {
@@ -55,18 +60,24 @@ export function proposeReschedule(
 
   for (let offset = 0; offset < 7 && proposals.length < max; offset++) {
     const day = addDays(fromISODatetime(target.start), offset);
-    for (const gap of freeGaps(day, ctx.events, ctx.wakeTime, ctx.bedTime)) {
+    // Vorkommen inkl. Wiederholungen + Stundenplan als Blocker
+    const occurrences = ctx.subjects
+      ? dayOccurrences(day, ctx.events, ctx.subjects, ctx.subjectOptions)
+      : ctx.events.filter(e => iso(fromISODatetime(e.start)) === iso(day));
+    for (const gap of freeGaps(day, occurrences, ctx.wakeTime, ctx.bedTime)) {
+      // Mobilität: Wegzeit muss VOR dem Termin liegen
+      const needTotal = need + (ctx.travelMinutes ?? 0) * 60000;
       const gapMin = (gap.e - gap.s) / 60000;
-      if (gap.e - gap.s >= need) {
+      if (gap.e - gap.s >= needTotal) {
         const sameDay = offset === 0;
-        const start = new Date(sameDay ? Math.max(gap.s, fromISODatetime(target.start).getTime()) : gap.s);
+        const earliest = sameDay ? Math.max(gap.s, fromISODatetime(target.start).getTime()) : gap.s;
         proposals.push({
           event: target,
-          newStart: toISODatetime(start),
-          newEnd: toISODatetime(new Date(start.getTime() + need)),
+          newStart: toISODatetime(new Date(earliest)),
+          newEnd: toISODatetime(new Date(earliest + need)),
           reason: sameDay
-            ? `Freies Zeitfenster heute (${Math.round(gapMin)} Min. verfügbar)`
-            : `Freies Zeitfenster am ${iso(day)} (${Math.round(gapMin)} Min. verfügbar)`,
+            ? `Freies Zeitfenster heute (${Math.round(gapMin)} Min. verfügbar${ctx.travelMinutes ? `, inkl. ${ctx.travelMinutes} Min. Wegzeit` : ''})`
+            : `Freies Zeitfenster am ${iso(day)} (${Math.round(gapMin)} Min. verfügbar${ctx.travelMinutes ? `, inkl. ${ctx.travelMinutes} Min. Wegzeit` : ''})`,
         });
         break;
       }
@@ -104,17 +115,29 @@ export interface ConflictReport {
 }
 
 /**
- * Prüft geplante Events gegen den bestehenden Kalender.
- * Ein importierter Plan überschreibt NIE bestehende Termine –
- * Konflikte werden gemeldet und können im UI einzeln entschieden werden.
+ * Prüft geplante Events gegen den bestehenden Kalender INCLUDING
+ * Wiederholungen & Stundenplan (Phase 2). Ein importierter Plan überschreibt
+ * NIE bestehende Termine – Konflikte werden gemeldet und können im UI
+ * einzeln entschieden werden. Optionale (`optional`) Items werden separat
+ * markiert und nur auf Zustimmung übernommen.
  */
-export function checkConflicts(proposed: AppEvent[], existing: AppEvent[]): ConflictReport {
+export function checkConflicts(
+  proposed: AppEvent[],
+  existing: AppEvent[],
+  subjects?: SchoolSubject[],
+  subjectOptions?: Record<string, SubjectOptions>,
+): ConflictReport {
   const conflicts: ConflictReport['conflicts'] = [];
   const free: AppEvent[] = [];
   for (const p of proposed) {
     const ps = fromISODatetime(p.start).getTime();
     const pe = fromISODatetime(p.end).getTime();
-    const hit = existing.find(e => {
+    // Blocker: einzelne Termine + expandierte Wiederholungen + Stundenplan
+    const blockers = subjects
+      ? dayOccurrences(fromISODatetime(p.start), existing, subjects, subjectOptions)
+      : existing;
+    const hit = blockers.find(e => {
+      if (e.id === p.id) return false;
       const es = fromISODatetime(e.start).getTime();
       const ee = fromISODatetime(e.end).getTime();
       return ps < ee && pe > es; // Überlappung

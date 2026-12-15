@@ -17,7 +17,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   AthleteDB, DB_KEY, DB_VERSION, emptyDB, Settings,
   AppEvent, Task, TrainingSession, Meal, SleepRecord, Project, SchoolSubject,
+  Recipe, ShoppingItem, WorkoutPlan, WorkoutPlanExercise,
 } from './types';
+import { SubjectOptions } from './repeats';
 
 let db: AthleteDB = emptyDB();
 let loaded = false;
@@ -83,7 +85,7 @@ function normalize(raw: Partial<AthleteDB> & { version?: number }): AthleteDB {
     settings: { ...base.settings, ...(raw.settings ?? {}) },
     version: DB_VERSION,
   };
-  for (const key of ['events', 'tasks', 'trainings', 'meals', 'sleep', 'projects', 'subjects', 'recovery'] as const) {
+  for (const key of ['events', 'tasks', 'trainings', 'meals', 'sleep', 'projects', 'subjects', 'recovery', 'recipes', 'shopping', 'workoutPlans'] as const) {
     if (!Array.isArray(merged[key])) {
       (merged as unknown as Record<string, unknown>)[key] = [];
     }
@@ -209,3 +211,53 @@ export const upsertRecovery = (r: RecoveryEntry) =>
 /* Settings */
 export const updateSettings = (patch: Partial<Settings>) =>
   mutate(d => { Object.assign(d.settings, patch); });
+
+/* Ernährung v2: Rezepte & Einkaufsliste */
+export const addRecipe = (r: Omit<Recipe, 'id'>) => mutate(d => { d.recipes!.push({ ...r, id: uid() }); });
+export const deleteRecipe = (id: string) => mutate(d => { d.recipes = d.recipes!.filter(x => x.id !== id); });
+export const addShoppingItem = (i: Omit<ShoppingItem, 'id' | 'done'>) =>
+  mutate(d => { d.shopping!.push({ ...i, id: uid(), done: false }); });
+export const toggleShoppingItem = (id: string) =>
+  mutate(d => { const i = d.shopping!.find(x => x.id === id); if (i) i.done = !i.done; });
+export const deleteShoppingItem = (id: string) =>
+  mutate(d => { d.shopping = d.shopping!.filter(x => x.id !== id); });
+export const clearDoneShopping = () => mutate(d => { d.shopping = d.shopping!.filter(x => !x.done); });
+/** Rezept → Einkaufsliste (Zutaten als Items, dedupliziert) */
+export const recipeToShopping = (recipeId: string) =>
+  mutate(d => {
+    const r = d.recipes!.find(x => x.id === recipeId);
+    if (!r) return;
+    for (const ing of r.ingredients) {
+      const exists = d.shopping!.some(x => x.title.toLowerCase() === ing.toLowerCase() && !x.done);
+      if (!exists) d.shopping!.push({ id: uid(), title: ing, done: false, recipeId });
+    }
+  });
+
+/* Krafttraining v2: Workout-Pläne */
+export const addWorkoutPlan = (p: Omit<WorkoutPlan, 'id' | 'createdAt'>) =>
+  mutate(d => { d.workoutPlans!.push({ ...p, id: uid(), createdAt: new Date().toISOString() }); });
+export const updateWorkoutPlan = (id: string, patch: Partial<WorkoutPlan>) =>
+  mutate(d => { const p = d.workoutPlans!.find(x => x.id === id); if (p) Object.assign(p, patch); });
+export const deleteWorkoutPlan = (id: string) =>
+  mutate(d => { d.workoutPlans = d.workoutPlans!.filter(x => x.id !== id); });
+export const addPlanExercise = (planId: string, e: Omit<WorkoutPlanExercise, 'id'>) =>
+  mutate(d => {
+    const p = d.workoutPlans!.find(x => x.id === planId);
+    if (p) p.exercises.push({ ...e, id: uid() });
+  });
+export const deletePlanExercise = (planId: string, exId: string) =>
+  mutate(d => {
+    const p = d.workoutPlans!.find(x => x.id === planId);
+    if (p) p.exercises = p.exercises.filter(x => x.id !== exId);
+  });
+
+/* Stundenplan: Pausen-/Aktiv-Regeln (z. B. Rudern pausiert ab März) */
+export const subjectOptions: Record<string, SubjectOptions> = {};
+export function setSubjectPausedMonth(subjectId: string, month: number | undefined) {
+  if (month === undefined) delete subjectOptions[subjectId];
+  else subjectOptions[subjectId] = { ...subjectOptions[subjectId], pausedMonth: month };
+}
+export function setSubjectActiveFrom(subjectId: string, month: number | undefined) {
+  if (month === undefined) delete subjectOptions[subjectId];
+  else subjectOptions[subjectId] = { ...subjectOptions[subjectId], activeFromMonth: month };
+}

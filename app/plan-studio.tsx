@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+﻿import React, { useMemo, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -187,10 +187,10 @@ export default function PlanStudio() {
 
       {/* Export-Sektion */}
       <View style={s.sectionHead}>
-        <Eyebrow>Rückkanal · Export für ChatGPT</Eyebrow>
+        <Eyebrow>Rückkanal Â· Export für ChatGPT</Eyebrow>
       </View>
       <BlockRow
-        glyph="📤"
+        glyph="ðŸ“¤"
         color={colors.rowing}
         title="Profil & Ziele exportieren"
         subtitle="Schlaf, Ziele, Wochenumfänge"
@@ -228,27 +228,27 @@ export default function PlanStudio() {
             <Banner
               tone="warn"
               title="Hinweise"
-              text={state.warnings.join(" · ")}
+              text={state.warnings.join(" Â· ")}
             />
           )}
           <Banner
             tone="info"
-            title={`${state.free.length} konfliktfrei · ${state.conflicts.length} Konflikte`}
+            title={`${state.free.length} konfliktfrei Â· ${state.conflicts.length} Konflikte`}
             text="Konfliktfreie Termine werden übernommen. Bei Konflikten entscheidest du einzeln."
           />
           {state.free.slice(0, 12).map((e) => (
             <BlockRow
               key={e.id}
-              glyph="➕"
+              glyph="âž•"
               color={CATEGORIES[e.category].color}
               title={e.title}
-              subtitle={`${fmtDate(fromISODatetime(e.start))} · ${fmtTime(fromISODatetime(e.start))} – ${fmtTime(fromISODatetime(e.end))}`}
+              subtitle={`${fmtDate(fromISODatetime(e.start))} Â· ${fmtTime(fromISODatetime(e.start))} – ${fmtTime(fromISODatetime(e.end))}`}
             />
           ))}
           {state.conflicts.map((c, i) => (
             <BlockRow
               key={`c-${i}`}
-              glyph="⚠️"
+              glyph="âš ï¸"
               color={colors.danger}
               title={c.proposed.title}
               subtitle={`Kollision mit „${c.with.title}“ (${fmtDate(fromISODatetime(c.with.start))})`}

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+﻿import React, { useEffect, useMemo, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -337,7 +337,7 @@ export default function AICoachScreen() {
 
       {/* Quick Export */}
       <BlockRow
-        glyph="⚡"
+        glyph="âš¡"
         color={colors.accent}
         title="Kontext für ChatGPT exportieren"
         subtitle="Ziele, Belastung, freie Zeiten, Recovery – datensparsam"
@@ -395,7 +395,7 @@ export default function AICoachScreen() {
                     fontSize: 16,
                   }}
                 >
-                  {on ? "✓" : "○"}
+                  {on ? "âœ“" : "â—‹"}
                 </Text>
               </TouchableOpacity>
             );
@@ -431,7 +431,7 @@ export default function AICoachScreen() {
           <Banner
             tone="info"
             title={`${preview.events.length + preview.meals.length} Einträge erkannt`}
-            text={`${preview.conflicts.length} Konflikte · ${preview.issues.length} Validierungshinweise`}
+            text={`${preview.conflicts.length} Konflikte Â· ${preview.issues.length} Validierungshinweise`}
           />
 
           {/* Probleme */}
@@ -452,10 +452,10 @@ export default function AICoachScreen() {
                   }}
                 >
                   {i.severity === "error"
-                    ? "✕"
+                    ? "âœ•"
                     : i.severity === "warning"
-                      ? "⚠"
-                      : "ℹ"}{" "}
+                      ? "âš "
+                      : "â„¹"}{" "}
                   {i.item}: {i.message}
                 </Text>
               ))}
@@ -500,13 +500,13 @@ export default function AICoachScreen() {
                   <Text style={s.evTitle}>
                     {e.title}{" "}
                     {conflict ? (
-                      <Text style={{ color: colors.warning }}>⚠</Text>
+                      <Text style={{ color: colors.warning }}>âš </Text>
                     ) : null}
                   </Text>
                   <Text style={s.dimSmall}>
-                    {fmtDateOnly(e.start)} ·
+                    {fmtDateOnly(e.start)} Â·
                     {fmtTime(fromISODatetime(e.start))}–
-                    {fmtTime(fromISODatetime(e.end))} · Tippen zum Bearbeiten
+                    {fmtTime(fromISODatetime(e.end))} Â· Tippen zum Bearbeiten
                   </Text>
                 </View>
                 <Pill
@@ -522,10 +522,10 @@ export default function AICoachScreen() {
           {preview.meals.map((m, idx) => (
             <BlockRow
               key={`m-${idx}`}
-              glyph="🍎"
+              glyph="ðŸŽ"
               color={colors.nutrition}
               title={m.title}
-              subtitle={`${fmtDateOnly(m.date)} · ${m.slot}`}
+              subtitle={`${fmtDateOnly(m.date)} Â· ${m.slot}`}
             />
           ))}
 
@@ -564,10 +564,10 @@ export default function AICoachScreen() {
                   key={h.id}
                   glyph={
                     h.status === "discarded"
-                      ? "🚫"
+                      ? "ðŸš«"
                       : h.status === "partial"
-                        ? "⚠️"
-                        : "✅"
+                        ? "âš ï¸"
+                        : "âœ…"
                   }
                   color={
                     h.status === "discarded"
@@ -577,7 +577,7 @@ export default function AICoachScreen() {
                         : colors.success
                   }
                   title={`${h.plan_name} (${h.plan_type.replace("_plan", "").replace("_", " ")})`}
-                  subtitle={`${new Date(h.imported_at).toLocaleDateString("de-DE")} · ${h.items_imported} Einträge · ${h.conflicts_detected} Konflikte · ${h.status}`}
+                  subtitle={`${new Date(h.imported_at).toLocaleDateString("de-DE")} Â· ${h.items_imported} Einträge Â· ${h.conflicts_detected} Konflikte Â· ${h.status}`}
                   onPress={() => setViewRecord(h)}
                 />
               ))
@@ -592,10 +592,10 @@ export default function AICoachScreen() {
             versions.slice(0, 15).map((v) => (
               <BlockRow
                 key={v.id}
-                glyph="🗂️"
+                glyph="ðŸ—‚ï¸"
                 color={colors.project}
                 title={v.name}
-                subtitle={`${new Date(v.created_at).toLocaleDateString("de-DE")} · ${v.plan_type.replace("_plan", "")}`}
+                subtitle={`${new Date(v.created_at).toLocaleDateString("de-DE")} Â· ${v.plan_type.replace("_plan", "")}`}
                 onPress={() => {
                   setJson(v.raw);
                   setTab("import");
