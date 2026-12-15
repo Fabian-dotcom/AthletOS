@@ -1,5 +1,5 @@
 import { Stack } from "expo-router";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { StatusBar } from "expo-status-bar";
 import { colors } from "../src/theme";
 import { loadDB, registerPersistence } from "../src/lib/store";
@@ -13,19 +13,16 @@ import { useDB } from "../src/lib/store";
  */
 export default function RootLayout() {
   const db = useDB();
-  // Notifications nur bei inhaltlichen Triggern neu planen (gedrosselt)
-  const lastSig = useRef("");
   useEffect(() => {
     loadDB();
     const unregister = registerPersistence(); // Flush bei Hintergrund
     return unregister;
   }, []);
   useEffect(() => {
-    const sig = `${db.events.length}|${db.meals.length}|${db.tasks.length}|${db.settings.bedTime}|${db.settings.notificationsEnabled}`;
-    if (sig !== lastSig.current) {
-      lastSig.current = sig;
-      syncNotifications(db);
-    }
+    // Verzögert + nur einmal pro Substanziel-Änderung; syncNotifications ist
+    // ein no-op, wenn expo-notifications nicht verfügbar ist (Expo Go).
+    const t = setTimeout(() => syncNotifications(db), 2500);
+    return () => clearTimeout(t);
   }, [db.events.length, db.meals.length, db.tasks.length, db.settings.bedTime, db.settings.notificationsEnabled]);
 
   return (

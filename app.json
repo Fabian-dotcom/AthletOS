@@ -27,6 +27,12 @@
     "plugins": [
       "expo-router",
       "expo-image"
-    ]
+    ],
+    "updates": {
+      "url": "https://u.expo.dev/athleticos"
+    },
+    "extra": {
+      "updatesDisabled": true
+    }
   }
 }
