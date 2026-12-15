@@ -44,12 +44,12 @@ export default function CalendarScreen() {
       {/* Navigation */}
       <View style={s.navRow}>
         <TouchableOpacity onPress={() => setAnchor(addDays(anchor, mode === "day" ? -1 : -7))}>
-          <Text style={s.navArrow}>â€¹</Text>
+          <Text style={s.navArrow}>‹</Text>
         </TouchableOpacity>
         <Text style={s.navLabel}>
           {mode === "day"
             ? `${WDL[anchor.getDay()]}, ${anchor.getDate()}. ${anchor.getMonth() + 1}.`
-            : `KW Â· ${weekStart.getDate()}. â€“ ${addDays(weekStart, 6).getDate()}.`}
+            : `KW Â· ${weekStart.getDate()}. – ${addDays(weekStart, 6).getDate()}.`}
         </Text>
         <View style={s.modeSwitch}>
           {(["day", "week"] as Mode[]).map(m => (
@@ -59,7 +59,7 @@ export default function CalendarScreen() {
           ))}
         </View>
         <TouchableOpacity onPress={() => setAnchor(addDays(anchor, mode === "day" ? 1 : 7))}>
-          <Text style={s.navArrow}>â€º</Text>
+          <Text style={s.navArrow}>›</Text>
         </TouchableOpacity>
       </View>
 
@@ -110,7 +110,7 @@ function EventRow({ event: e }: { event: AppEvent }) {
           <View style={{ flex: 1 }}>
             <Text style={[s.evTitle, e.done && s.evDone]}>{e.title}</Text>
             <Text style={s.dim}>
-              {fmtTime(fromISODatetime(e.start))}â€“{fmtTime(fromISODatetime(e.end))} Â· {c.label}
+              {fmtTime(fromISODatetime(e.start))}–{fmtTime(fromISODatetime(e.end))} Â· {c.label}
               {e.location ? ` Â· ${e.location}` : ""}
             </Text>
           </View>

@@ -32,7 +32,7 @@ const SLOTS: {
   label: string;
   glyph: string;
 }[] = [
-  { key: "breakfast", label: "FrÃ¼hstÃ¼ck", glyph: "ðŸŒ…" },
+  { key: "breakfast", label: "Frühstück", glyph: "ðŸŒ…" },
   { key: "lunch", label: "Mittag", glyph: "â˜€ï¸" },
   { key: "dinner", label: "Abend", glyph: "ðŸŒ™" },
   { key: "snack", label: "Snacks", glyph: "ðŸ¥œ" },
@@ -82,8 +82,8 @@ export default function ProfileScreen() {
           <Stat value={set.wakeTime} label="Aufstehen" color={colors.sleep} />
           <View style={s.div} />
           <Stat
-            value={lastSleep?.quality ? `${lastSleep.quality}/5` : "â€”"}
-            label="QualitÃ¤t"
+            value={lastSleep?.quality ? `${lastSleep.quality}/5` : "—"}
+            label="Qualität"
             color={colors.warning}
           />
         </Card>
@@ -93,9 +93,9 @@ export default function ProfileScreen() {
         </Text>
       </Section>
 
-      {/* ErnÃ¤hrung */}
+      {/* Ernährung */}
       <Section
-        title="ErnÃ¤hrung heute"
+        title="Ernährung heute"
         action={
           <Text style={s.link} onPress={() => setMealOpen(true)}>
             ï¼‹ Mahlzeit
@@ -142,7 +142,7 @@ export default function ProfileScreen() {
         </Card>
         <Card onPress={() => router.push("/recovery")} style={s.rowCard}>
           <Text style={s.itemTitle}>ðŸ’š  Recovery Center</Text>
-          <Text style={s.dim}>TÃ¤gliches Check-in: Schlaf, MÃ¼digkeit, Muskelkater â†’ Erholungsscore</Text>
+          <Text style={s.dim}>Tägliches Check-in: Schlaf, Müdigkeit, Muskelkater â†’ Erholungsscore</Text>
         </Card>
       </Section>
 
@@ -283,7 +283,7 @@ function NewTaskRow() {
         style={s.input}
         value={title}
         onChangeText={setTitle}
-        placeholder="Neue Aufgabeâ€¦"
+        placeholder="Neue Aufgabe…"
         placeholderTextColor={colors.textFaint}
       />
       <TouchableOpacity
@@ -343,7 +343,7 @@ function SleepForm({
               placeholderTextColor={colors.textFaint}
             />
           </View>
-          <Text style={s.dim}>QualitÃ¤t: {quality}/5</Text>
+          <Text style={s.dim}>Qualität: {quality}/5</Text>
           <View style={s.qualityRow}>
             {[1, 2, 3, 4, 5].map((q) => (
               <TouchableOpacity key={q} onPress={() => setQuality(q)}>

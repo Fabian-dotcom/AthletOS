@@ -11,21 +11,13 @@ const files = [
   "src/lib/scheduler.ts",
   "src/lib/types.ts",
   "src/lib/garmin.ts",
+  "src/lib/recovery.ts",
+  "src/lib/date.ts",
 ];
 execSync(
   `npx tsc --ignoreConfig ${files.join(" ")} --outDir .qa-out --module commonjs --target es2020 --moduleResolution bundler --skipLibCheck --esModuleInterop --ignoreDeprecations 6.0`,
   { stdio: "inherit", cwd: process.cwd() },
 );
-
-const { default: AsyncStorage } =
-  await import("@nope").catch(
-    () => ({ default: null }),
-  );
-// AsyncStorage mock für recordImport-Tests:
-if (AsyncStorage) {
-  AsyncStorage.getItem = async () => null;
-  AsyncStorage.setItem = async () => undefined;
-}
 
 const bridge = await import("../.qa-out/aiBridge.js");
 const scheduler = await import("../.qa-out/scheduler.js");

@@ -1,10 +1,18 @@
 /**
  * Store – Persistenz mit AsyncStorage (Offline-First).
- * Muster vom Sani-Planer übernommen: versionierte DB, Legacy-Import,
- * normalize-Migration. Später kann hier eine Supabase-Sync-Schicht
- * angedockt werden, ohne die UI zu ändern.
+ *
+ * Reaktivität: mutate() erzeugt eine NEUE DB-Referenz (immutable Patch),
+ * damit useSyncExternalStore die Änderung zuverlässig erkennt (Fix für
+ * „Komponente zeigt 0 Termine nach addEvent“).
+ *
+ * Persistenz:
+ *  - Debounce 300 ms
+ *  - flushStore() bei AppState → background (AppState-Listener in App registriert)
+ *  - Bei defektem JSON: Backup der Rohdaten unter DB_KEY+".broken", dann emptyDB
+ *  - recovery in normalize() enthalten; Migrationsgerüst migrate()
  */
 import { useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   AthleteDB, DB_KEY, DB_VERSION, emptyDB, Settings,
@@ -20,9 +28,21 @@ const emit = () => { for (const l of listeners) l(); };
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 function persist() {
   if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    AsyncStorage.setItem(DB_KEY, JSON.stringify(db)).catch(() => { });
-  }, 150);
+  saveTimer = setTimeout(flushStore, 300);
+}
+
+/** Schreibt den aktuellen Stand sofort (auch bei App-Wechsel in Hintergrund). */
+export async function flushStore(): Promise<void> {
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+  try { await AsyncStorage.setItem(DB_KEY, JSON.stringify(db)); } catch { /* ignore */ }
+}
+
+/** AppState-Listener: einmalig registriert (App-Start). */
+export function registerPersistence(): () => void {
+  const sub = AppState.addEventListener('change', (state) => {
+    if (state === 'background' || state === 'inactive') flushStore();
+  });
+  return () => sub.remove();
 }
 
 export async function loadDB(): Promise<AthleteDB> {
@@ -30,12 +50,28 @@ export async function loadDB(): Promise<AthleteDB> {
   loaded = true;
   try {
     const raw = await AsyncStorage.getItem(DB_KEY);
-    if (raw) db = normalize(JSON.parse(raw));
+    if (raw) {
+      try {
+        db = normalize(JSON.parse(raw));
+      } catch {
+        // Defektes JSON: Rohdaten sichern, dann neu starten (kein stiller Datenverlust)
+        await AsyncStorage.setItem(`${DB_KEY}.broken`, raw).catch(() => { });
+        db = emptyDB();
+      }
+    }
   } catch {
     db = emptyDB();
   }
   emit();
   return db;
+}
+
+/** Migration v(n-1)→v(n): pro Stufe eine Funktion. Gerüst für künftige Schemen. */
+function migrate(raw: { version?: number } & Record<string, unknown>): AthleteDB {
+  let data = { ...raw } as unknown as AthleteDB & { version?: number };
+  // if (data.version === 1) { data = migrateV1ToV2(data); }
+  data.version = DB_VERSION;
+  return normalize(data);
 }
 
 /** Migration/Reparatur: fehlende Felder ergänzen (Sani-Planer-Muster). */
@@ -47,14 +83,16 @@ function normalize(raw: Partial<AthleteDB> & { version?: number }): AthleteDB {
     settings: { ...base.settings, ...(raw.settings ?? {}) },
     version: DB_VERSION,
   };
-  for (const key of ['events', 'tasks', 'trainings', 'meals', 'sleep', 'projects', 'subjects'] as const) {
-    if (!Array.isArray(merged[key])) merged[key] = [];
+  for (const key of ['events', 'tasks', 'trainings', 'meals', 'sleep', 'projects', 'subjects', 'recovery'] as const) {
+    if (!Array.isArray(merged[key])) {
+      (merged as unknown as Record<string, unknown>)[key] = [];
+    }
   }
   return merged;
 }
 
 export const getDB = () => db;
-const subscribe = (l: () => void) => { listeners.add(l); return () => listeners.delete(l); };
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 
 /** React-Hook: liefert die aktuelle DB und triggert Re-Render bei Änderung. */
 export function useDB(): AthleteDB {
@@ -66,12 +104,27 @@ export function useSettings(): Settings {
   return useDB().settings;
 }
 
-/* ---------- CRUD ---------- */
+/* ---------- CRUD (immutable: neue DB-Referenz je Änderung) ---------- */
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
 function mutate(fn: (d: AthleteDB) => void) {
-  fn(db);
+  // Shadow-Copy: fn arbeitet auf einer flachen Kopie; das Ergebnis ersetzt db.
+  // Arrays, die fn ändert, sind dann neue Referenzen → Konsumenten re-rendern.
+  const draft: AthleteDB = {
+    ...db,
+    events: [...db.events],
+    tasks: [...db.tasks],
+    trainings: [...db.trainings],
+    meals: [...db.meals],
+    sleep: [...db.sleep],
+    projects: db.projects.map(p => ({ ...p, tasks: [...p.tasks] })),
+    subjects: [...db.subjects],
+    recovery: [...(db.recovery ?? [])],
+    settings: { ...db.settings },
+  };
+  fn(draft);
+  db = draft;
   emit();
   persist();
 }
@@ -97,7 +150,7 @@ export const deleteTraining = (id: string) => mutate(d => { d.trainings = d.trai
 export const addMeal = (m: Omit<Meal, 'id'>) => mutate(d => { d.meals.push({ ...m, id: uid() }); });
 export const deleteMeal = (id: string) => mutate(d => { d.meals = d.meals.filter(x => x.id !== id); });
 
-/* Sleep */
+/* Sleep (auch für Garmin-Import genutzt) */
 export const upsertSleep = (r: Omit<SleepRecord, 'id'>) =>
   mutate(d => {
     const i = d.sleep.findIndex(s => s.date === r.date);
@@ -123,7 +176,7 @@ export const toggleProjectTask = (projectId: string, taskId: string) =>
     if (t) t.done = !t.done;
   });
 
-/* Subjects */
+/* Subjects (Stundenplan) */
 export const addSubject = (s: Omit<SchoolSubject, 'id'>) => mutate(d => { d.subjects.push({ ...s, id: uid() }); });
 export const deleteSubject = (id: string) => mutate(d => { d.subjects = d.subjects.filter(x => x.id !== id); });
 
@@ -147,7 +200,7 @@ export interface RecoveryEntry {
 }
 export const upsertRecovery = (r: RecoveryEntry) =>
   mutate(d => {
-    const list = ((d as AthleteDB & { recovery?: RecoveryEntry[] }).recovery ??= []);
+    const list = (d.recovery ??= []);
     const i = list.findIndex(x => x.date === r.date);
     if (i >= 0) list[i] = { ...list[i], ...r };
     else list.push(r);

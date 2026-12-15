@@ -18,6 +18,7 @@ import {
   useDB,
   addEventsBulk,
   addMealsBulk,
+  upsertSleep,
   upsertRecovery,
 } from "../src/lib/store";
 import {
@@ -33,12 +34,14 @@ import {
   planToMeals,
   PlanPreview,
   PlanIssue,
+} from "../src/lib/aiBridge";
+import {
   ImportRecord,
+  PlanVersion,
   getImportHistory,
   recordImport,
   getPlanVersions,
-  PlanVersion,
-} from "../src/lib/aiBridge";
+} from "../src/lib/aiStorage";
 import {
   validateGarminPayload,
   applyGarminDaily,
@@ -276,34 +279,40 @@ export default function AICoachScreen() {
       setGarminMsg(v.error ?? "Ungültige Daten.");
       return;
     }
-    // tiefe Kopie, damit mutate sicher ist
-    const copy = JSON.parse(JSON.stringify(db)) as typeof db;
-    const res = applyGarminDaily(copy, v.daily);
-    // geänderte sleep/recovery-Einträge in den echten Store spielen:
-    for (const s of copy.sleep.slice(-res.sleep)) {
-      if (!db.sleep.some((x) => x.date === s.date)) {
-        // upsertSleep-artig via upsertRecovery nicht möglich – direkter Weg:
-        useDBAddSleep(s);
+    // Übernahme über echte Store-Funktionen (jede Änderung ist ein eigener
+    // Snapshot; kein Copy-Objekt mehr, das zwischen DB und UI divergiert).
+    let sleepCount = 0, recoveryCount = 0;
+    for (const g of v.daily) {
+      // Schlafstunden: aus Garmin direkt in db.sleep (Datum, Qualität, Dauer)
+      if (g.sleep_hours) {
+        if (!db.sleep.some((x) => x.date === g.date)) {
+          upsertSleep({
+            date: g.date,
+            quality: g.sleep_score !== undefined
+              ? Math.min(5, Math.max(1, Math.round(g.sleep_score / 20 + 0.5)))
+              : undefined,
+          });
+        }
+        sleepCount++;
       }
-    }
-    for (const r of (copy.recovery ?? []).slice(-res.recovery)) {
-      if (!db.recovery?.some((x) => x.date === r.date)) upsertRecovery(r);
+      // Recovery-Eintrag mit Schlafstunden + Qualität
+      const exists = db.recovery?.some((x) => x.date === g.date);
+      if (!exists && (g.sleep_hours || g.restingHeartRate !== undefined || g.steps !== undefined)) {
+        upsertRecovery({
+          date: g.date,
+          sleepHours: g.sleep_hours ? Math.round(g.sleep_hours * 10) / 10 : undefined,
+          sleepQuality: g.sleep_score !== undefined
+            ? Math.min(5, Math.max(1, Math.round(g.sleep_score / 20 + 0.5)))
+            : undefined,
+        });
+        recoveryCount++;
+      }
     }
     cacheGarmin(v.daily);
     setGarminMsg(
-      `Garmin: ${res.sleep} Schlaf- & ${res.recovery} Recovery-Tage übernommen.`,
+      `Garmin: ${sleepCount} Schlaf- & ${recoveryCount} Recovery-Tage übernommen.`,
     );
     setGarminJson("");
-  }
-
-  // kleiner Helper: Schlaf via bestehendem Store (vermeidet neuen Export im store.ts)
-  function useDBAddSleep(rec: (typeof db.sleep)[number]) {
-    // Wir nutzen upsertRecovery als Träger, sleep geht über den selben mutate-Pfad:
-    // Schlaf landet in recovery (Schlafstunden) – dedizierte Schlafzeiten kommen vom Nutzer.
-    upsertRecovery({
-      date: rec.date,
-      sleepQuality: rec.quality,
-    });
   }
 
   const tabDefs: { key: Tab; label: string }[] = [

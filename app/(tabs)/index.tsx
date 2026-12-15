@@ -73,7 +73,7 @@ export default function Dashboard() {
     setRescheduleOpen(false);
   }
 
-  // Relativer Tag fÃ¼r NextCard (wie "Heute"/"Morgen"/"In X Tagen" im Sani-Planer)
+  // Relativer Tag für NextCard (wie "Heute"/"Morgen"/"In X Tagen" im Sani-Planer)
   const relLabel = nextEvent
     ? (() => {
         const d = fromISODatetime(nextEvent.start);
@@ -88,7 +88,7 @@ export default function Dashboard() {
       contentContainerStyle={[s.content, { paddingTop: insets.top + spacing(4) }]}
       showsVerticalScrollIndicator={false}
     >
-      {/* Header wie renderHeader(): BegrÃ¼ÃŸung + heutige Zeile */}
+      {/* Header wie renderHeader(): Begrüßung + heutige Zeile */}
       <View style={s.header}>
         <View>
           <Text style={s.hello}>{greeting(now)},</Text>
@@ -101,7 +101,7 @@ export default function Dashboard() {
       {loadWarn ? (
         <Banner tone="warn" title="Belastungs-Warnung" text={loadWarn} />
       ) : recovery.level === "kritisch" ? (
-        <Banner tone="danger" title="Erholung berÃ¼cksichtigen" text={recovery.advice} actionLabel="Eintragen" onAction={() => router.push("/recovery")} />
+        <Banner tone="danger" title="Erholung berücksichtigen" text={recovery.advice} actionLabel="Eintragen" onAction={() => router.push("/recovery")} />
       ) : null}
 
       {/* 4er-Stat-Grid wie renderStats() */}
@@ -112,16 +112,16 @@ export default function Dashboard() {
         <StatTile glyph="âš¡" color={colors.sprint} label="Heute erledigt" value={`${doneItems}/${dayItems}`} />
       </View>
 
-      {/* Hero: Mein nÃ¤chster Termin (wie renderNext()) */}
+      {/* Hero: Mein nächster Termin (wie renderNext()) */}
       <NextCard
-        eyebrow="Mein nÃ¤chster Termin"
+        eyebrow="Mein nächster Termin"
         dateLine={nextEvent
           ? `${WDL[fromISODatetime(nextEvent.start).getDay()]}, ${fromISODatetime(nextEvent.start).getDate()}. ${MONTHS[fromISODatetime(nextEvent.start).getMonth()].slice(0, 3)}`
           : "Keine Termine geplant"}
         pill={relLabel ?? "Frei"}
         accentColor={colors.accent}
         meta={nextEvent
-          ? [`${fmtTime(fromISODatetime(nextEvent.start))} â€“ ${fmtTime(fromISODatetime(nextEvent.end))}`,
+          ? [`${fmtTime(fromISODatetime(nextEvent.start))} – ${fmtTime(fromISODatetime(nextEvent.end))}`,
              `${glyphFor[nextEvent.category] ?? "ðŸ“Œ"} ${CATEGORIES[nextEvent.category].label}`,
              nextEvent.location ?? ""].filter(Boolean)
           : ["Trage Termine im Kalender ein oder plane ein Training."]}
@@ -147,7 +147,7 @@ export default function Dashboard() {
         onPress={() => router.push("/recovery")}
       />
 
-      {/* TagesÃ¼bersicht als BlockRows (.blk) */}
+      {/* Tagesübersicht als BlockRows (.blk) */}
       <View style={s.sectionHead}>
         <Eyebrow>Heute</Eyebrow>
         <Text style={s.link} onPress={() => router.push("/calendar")}>Kalender â†’</Text>
@@ -199,15 +199,15 @@ export default function Dashboard() {
             ) : (
               <>
                 <Text style={s.modalSub}>
-                  VorschlÃ¤ge fÃ¼r â€ž{proposals[0]?.event.title}â€œ â€“ feste Termine bleiben unberÃ¼hrt.
+                  Vorschläge für „{proposals[0]?.event.title}“ – feste Termine bleiben unberührt.
                 </Text>
                 {proposals.map((p, i) => (
                   <Pressable key={i} style={[s.option, selected === i && s.optionActive]} onPress={() => setSelected(i)}>
-                    <Text style={s.optionMain}>{fmtTime(fromISODatetime(p.newStart))} â€“ {fmtTime(fromISODatetime(p.newEnd))}</Text>
+                    <Text style={s.optionMain}>{fmtTime(fromISODatetime(p.newStart))} – {fmtTime(fromISODatetime(p.newEnd))}</Text>
                     <Text style={s.dim}>{p.reason}</Text>
                   </Pressable>
                 ))}
-                <Button label="Ãœbernehmen" onPress={() => applyProposal(selected ?? 0)} />
+                <Button label="Übernehmen" onPress={() => applyProposal(selected ?? 0)} />
                 <Button label="Abbrechen" variant="ghost" onPress={() => setRescheduleOpen(false)} style={{ marginTop: spacing(2) }} />
               </>
             )}

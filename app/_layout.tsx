@@ -1,8 +1,8 @@
 import { Stack } from "expo-router";
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { StatusBar } from "expo-status-bar";
 import { colors } from "../src/theme";
-import { loadDB } from "../src/lib/store";
+import { loadDB, registerPersistence } from "../src/lib/store";
 
 /**
  * Root-Layout: Ein Stack über der Tab-Navigation.
@@ -10,7 +10,11 @@ import { loadDB } from "../src/lib/store";
  * liegen als pushed Screens darüber (wie Subscreens im Sani-Planer).
  */
 export default function RootLayout() {
-  useEffect(() => { loadDB(); }, []);
+  useEffect(() => {
+    loadDB();
+    const unregister = registerPersistence(); // Flush bei Hintergrund
+    return unregister;
+  }, []);
 
   return (
     <>

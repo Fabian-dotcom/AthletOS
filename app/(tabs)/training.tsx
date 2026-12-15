@@ -87,7 +87,7 @@ export default function TrainingScreen() {
       <Section title="Bestleistungen & Zahlen">
         <Card style={s.statRow}>
           <Stat
-            value={pb5k ? fmtDuration(pb5k) : "â€”"}
+            value={pb5k ? fmtDuration(pb5k) : "—"}
             label="5 km PB"
             color={SPORT_META.run.color}
           />
@@ -151,7 +151,7 @@ function TrainingRow({ t }: { t: TrainingSession }) {
             {t.metrics?.["5km"]
               ? ` Â· 5 km: ${fmtDuration(t.metrics["5km"])}`
               : ""}
-            {t.sets?.length ? ` Â· ${t.sets.length} SÃ¤tze` : ""}
+            {t.sets?.length ? ` Â· ${t.sets.length} Sätze` : ""}
           </Text>
           {t.notes ? <Text style={s.notes}>{t.notes}</Text> : null}
         </View>
@@ -254,7 +254,7 @@ function TrainingForm({
               style={[s.input, { flex: 1 }]}
               value={rpe}
               onChangeText={setRpe}
-              placeholder="Belastung 1â€“10"
+              placeholder="Belastung 1–10"
               placeholderTextColor={colors.textFaint}
               keyboardType="number-pad"
             />

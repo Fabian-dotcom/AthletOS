@@ -1,19 +1,21 @@
 ﻿/**
- * AI Bridge â€“ das ATHLETIC OS Austauschformat (v1).
+ * AI Bridge – das ATHLETIC OS Austauschformat (v1).
  *
- * Versioniertes JSON fÃ¼r den Hin- und RÃ¼ckweg zu ChatGPT:
- *  - Import: TrainingsplÃ¤ne, ErnÃ¤hrungsplÃ¤ne, WochenplÃ¤ne, Aufgaben, Ziele
+ * Versioniertes JSON für den Hin- und Rückweg zu ChatGPT:
+ *  - Import: Trainingspläne, Ernährungspläne, Wochenpläne, Aufgaben, Ziele
  *  - Export: Profil, Trainingshistorie, Kalender (als "bundle")
  *
  * Designprinzipien:
- *  - Import Ã¼berschreibt NIE ungefragt bestehende Daten â†’ alle Funktionen
- *    liefern Vorschau-Objekte, die Ãœbernahme passiert explizit.
- *  - Alle Felder groÃŸzÃ¼gig validiert, damit ChatGPT-Ausgaben robust importierbar sind.
+ *  - Import überschreibt NIE ungefragt bestehende Daten â†’ alle Funktionen
+ *    liefern Vorschau-Objekte, die Übernahme passiert explizit.
+ *  - Alle Felder großzügig validiert, damit ChatGPT-Ausgaben robust importierbar sind.
  */
 import {
-  CategoryKey, SportKind, AppEvent, Task, Meal, AthleteDB, CATEGORIES,
+  CategoryKey, SportKind, AppEvent, Meal, AthleteDB, CATEGORIES,
 } from './types';
-import { toISODatetime, timeOn, addDays, iso, WD_EN } from './date';
+import { toISODatetime, timeOn, addDays, iso, WD_EN, fromISODatetime } from './date';
+import { checkConflicts } from './scheduler';
+import { computeRecovery } from './recovery';
 
 export const AOS_FORMAT = 'athletic-os';
 export const AOS_VERSION = 1;
@@ -180,7 +182,7 @@ export function validateTrainingPlan(raw: unknown): ValidationResult<TrainingPla
   const warnings: string[] = [];
   if (typeof raw !== 'object' || raw === null) return { ok: false, errors: ['Eingabe ist kein JSON-Objekt'], warnings };
   const o = raw as Record<string, unknown>;
-  if (o.format && o.format !== AOS_FORMAT) warnings.push(`Format "${o.format}" â€“ erwartet "athletic-os", wird trotzdem versucht.`);
+  if (o.format && o.format !== AOS_FORMAT) warnings.push(`Format "${o.format}" – erwartet "athletic-os", wird trotzdem versucht.`);
   const name = typeof o.name === 'string' && o.name.trim() ? o.name.trim() : 'Importierter Trainingsplan';
   const sessionsRaw = Array.isArray(o.sessions) ? o.sessions : Array.isArray(o.items) ? o.items : null;
   if (!sessionsRaw) { errors.push('Kein "sessions"-Array gefunden.'); return { ok: false, errors, warnings }; }
@@ -189,8 +191,8 @@ export function validateTrainingPlan(raw: unknown): ValidationResult<TrainingPla
     if (typeof s !== 'object' || s === null) continue;
     const so = s as Record<string, unknown>;
     if (so.title === undefined || so.title === '') {
-      // Titel fehlt: trotzdem Ã¼bernehmen (leer), damit die Vorschau den Fehler meldet
-      if (so.day === undefined) { warnings.push('Session ohne Titel und Tag Ã¼bersprungen.'); continue; }
+      // Titel fehlt: trotzdem übernehmen (leer), damit die Vorschau den Fehler meldet
+      if (so.day === undefined) { warnings.push('Session ohne Titel und Tag übersprungen.'); continue; }
     }
     sessions.push({
       day: String(so.day ?? ''),
@@ -203,7 +205,7 @@ export function validateTrainingPlan(raw: unknown): ValidationResult<TrainingPla
       start_time: so.start_time ? String(so.start_time) : undefined,
     });
   }
-  if (!sessions.length) errors.push('Keine gÃ¼ltigen Einheiten gefunden.');
+  if (!sessions.length) errors.push('Keine gültigen Einheiten gefunden.');
   return { ok: errors.length === 0, errors, warnings, result: sessions.length ? { name, sessions, duration_weeks: Number(o.duration_weeks ?? 1) || 1 } : undefined };
 }
 
@@ -212,17 +214,17 @@ export function validateMealPlan(raw: unknown): ValidationResult<MealPlan> {
   const warnings: string[] = [];
   if (typeof raw !== 'object' || raw === null) return { ok: false, errors: ['Eingabe ist kein JSON-Objekt'], warnings };
   const o = raw as Record<string, unknown>;
-  const name = typeof o.name === 'string' ? o.name : 'Importierter ErnÃ¤hrungsplan';
+  const name = typeof o.name === 'string' ? o.name : 'Importierter Ernährungsplan';
   const mealsRaw = Array.isArray(o.meals) ? o.meals : null;
   if (!mealsRaw) { errors.push('Kein "meals"-Array gefunden.'); return { ok: false, errors, warnings }; }
   const meals: MealPlanEntry[] = [];
   for (const m of mealsRaw) {
     if (!m || typeof m !== 'object') continue;
     const mo = m as Record<string, unknown>;
-    if (!mo.title) { warnings.push('Mahlzeit ohne Titel Ã¼bersprungen.'); continue; }
+    if (!mo.title) { warnings.push('Mahlzeit ohne Titel übersprungen.'); continue; }
     meals.push({ day: String(mo.day ?? ''), slot: String(mo.slot ?? 'lunch'), title: String(mo.title), notes: mo.notes ? String(mo.notes) : undefined });
   }
-  if (!meals.length) errors.push('Keine gÃ¼ltigen Mahlzeiten gefunden.');
+  if (!meals.length) errors.push('Keine gültigen Mahlzeiten gefunden.');
   return { ok: errors.length === 0, errors, warnings, result: meals.length ? { name, meals } : undefined };
 }
 
@@ -238,7 +240,7 @@ export function validateWeeklyPlan(raw: unknown): ValidationResult<WeeklyPlan> {
   for (const it of itemsRaw) {
     if (!it || typeof it !== 'object') continue;
     const io = it as Record<string, unknown>;
-    if (!io.title) { warnings.push('Element ohne Titel Ã¼bersprungen.'); continue; }
+    if (!io.title) { warnings.push('Element ohne Titel übersprungen.'); continue; }
     items.push({
       day: String(io.day ?? ''),
       start_time: io.start_time ? String(io.start_time) : undefined,
@@ -250,7 +252,7 @@ export function validateWeeklyPlan(raw: unknown): ValidationResult<WeeklyPlan> {
       description: io.description ? String(io.description) : undefined,
     });
   }
-  if (!items.length) errors.push('Keine gÃ¼ltigen Elemente gefunden.');
+  if (!items.length) errors.push('Keine gültigen Elemente gefunden.');
   return { ok: errors.length === 0, errors, warnings, result: items.length ? { name, items } : undefined };
 }
 
@@ -269,7 +271,7 @@ export function detectPlanType(raw: unknown): 'training_plan' | 'meal_plan' | 'w
   return null;
 }
 
-/* ================= Ãœbernahme in die DB ================= */
+/* ================= Übernahme in die DB ================= */
 
 const SPORT_BY_TYPE: Record<string, SportKind> = {
   running: 'run', run: 'run', lauf: 'run', laufen: 'run',
@@ -317,7 +319,7 @@ export function planToEvents(plan: TrainingPlan, startDate: Date): AppEvent[] {
   return events;
 }
 
-/** Erstellt aus einem ErnÃ¤hrungsplan Mahlzeiten-EintrÃ¤ge (als Vorschau). */
+/** Erstellt aus einem Ernährungsplan Mahlzeiten-Einträge (als Vorschau). */
 export function planToMeals(plan: MealPlan, startDate: Date): Meal[] {
   const meals: Meal[] = [];
   for (const m of plan.meals) {
@@ -359,7 +361,7 @@ export function weeklyPlanToEvents(plan: WeeklyPlan, startDate: Date): AppEvent[
 }
 
 /* =====================================================================
- * Data Exchange 2.0 â€“ erweiterte Exporte (v1, rÃ¼ckwÃ¤rtskompatibel)
+ * Data Exchange 2.0 – erweiterte Exporte (v1, rückwärtskompatibel)
  * ===================================================================== */
 
 export type ExportType =
@@ -374,11 +376,11 @@ export type ExportType =
 export const EXPORT_LABELS: Record<ExportType, { label: string; hint: string; glyph: string }> = {
   athlete_profile: { label: 'Athleten-Profil', hint: 'Name, Schlafzeiten, Ziele', glyph: 'ðŸ‘¤' },
   training_history: { label: 'Trainingshistorie', hint: 'Letzte Einheiten & PBs', glyph: 'ðŸƒ' },
-  recovery_history: { label: 'Recovery-Daten', hint: 'Schlaf, MÃ¼digkeit, Scores', glyph: 'ðŸ’š' },
-  nutrition_history: { label: 'ErnÃ¤hrungsdaten', hint: 'Mahlzeiten der letzten 14 Tage', glyph: 'ðŸŽ' },
-  calendar_events: { label: 'Kalender (14 Tage)', hint: 'Termine mit FlexibilitÃ¤t', glyph: 'ðŸ“…' },
-  weekly_overview: { label: 'WochenÃ¼bersicht', hint: 'Belastung, Erledigtes, Score', glyph: 'ðŸ“ˆ' },
-  complete_profile: { label: 'VollstÃ¤ndiges Profil', hint: 'Alles oben zusammen', glyph: 'ðŸ“¦' },
+  recovery_history: { label: 'Recovery-Daten', hint: 'Schlaf, Müdigkeit, Scores', glyph: 'ðŸ’š' },
+  nutrition_history: { label: 'Ernährungsdaten', hint: 'Mahlzeiten der letzten 14 Tage', glyph: 'ðŸŽ' },
+  calendar_events: { label: 'Kalender (14 Tage)', hint: 'Termine mit Flexibilität', glyph: 'ðŸ“…' },
+  weekly_overview: { label: 'Wochenübersicht', hint: 'Belastung, Erledigtes, Score', glyph: 'ðŸ“ˆ' },
+  complete_profile: { label: 'Vollständiges Profil', hint: 'Alles oben zusammen', glyph: 'ðŸ“¦' },
 };
 
 export interface AOSEnvelope {
@@ -390,7 +392,7 @@ export interface AOSEnvelope {
   data: Record<string, unknown>;
 }
 
-/** BasishÃ¼lle fÃ¼r jeden Export. */
+/** Basishülle für jeden Export. */
 function envelope(export_type: ExportType, data: Record<string, unknown>): AOSEnvelope {
   return {
     format: AOS_FORMAT,
@@ -409,13 +411,8 @@ function min5k(db: AthleteDB): number | null {
 function recoveryScoreOf(db: AthleteDB, date: string): number | null {
   const e = db.recovery?.find(r => r.date === date);
   if (!e) return null;
-  // gleiche Gewichtung wie src/lib/recovery.ts (vereinfacht)
-  let s = 100;
-  s -= ((e.fatigue ?? 2) - 1) * 9;
-  s -= ((e.soreness ?? 1) - 1) * 6;
-  s -= (5 - (e.sleepQuality ?? 3)) * 5;
-  s -= (5 - (e.wellbeing ?? 3)) * 4;
-  return Math.max(0, Math.min(100, Math.round(s)));
+  // Zentrale Formel (inkl. Trainingslast) aus src/lib/recovery.ts
+  return computeRecovery(e, db.trainings.filter(t => t.date <= date)).score;
 }
 
 export function exportAthleteProfile(db: AthleteDB): AOSEnvelope {
@@ -497,7 +494,7 @@ export function exportWeeklyOverview(db: AthleteDB): AOSEnvelope {
   });
 }
 
-/** VollstÃ¤ndiges Profil â€“ nur auf explizite Auswahl des Nutzers. */
+/** Vollständiges Profil – nur auf explizite Auswahl des Nutzers. */
 export function exportCompleteProfile(db: AthleteDB): AOSEnvelope {
   const base = envelope('complete_profile', {
     athlete_profile: exportAthleteProfile(db).data,
@@ -510,7 +507,7 @@ export function exportCompleteProfile(db: AthleteDB): AOSEnvelope {
   return base;
 }
 
-/** Erzeugt den JSON-String fÃ¼r einen gewÃ¤hlten Exporttyp. */
+/** Erzeugt den JSON-String für einen gewählten Exporttyp. */
 export function exportByType(type: ExportType, db: AthleteDB): string {
   const map: Record<ExportType, (d: AthleteDB) => AOSEnvelope> = {
     athlete_profile: exportAthleteProfile,
@@ -525,7 +522,7 @@ export function exportByType(type: ExportType, db: AthleteDB): string {
 }
 
 /* =====================================================================
- * Quick Export: "Kontext fÃ¼r ChatGPT" â€“ datensparsam
+ * Quick Export: "Kontext für ChatGPT" – datensparsam
  * ===================================================================== */
 
 export interface QuickContext {
@@ -544,7 +541,7 @@ export interface QuickContext {
 }
 
 function freeHoursPerWeekday(db: AthleteDB): { weekday: string; free_hours: number }[] {
-  // Grobe SchÃ¤tzung: 16 wache Stunden minus terminierte Stunden pro Wochentag
+  // Grobe Schätzung: 16 wache Stunden minus terminierte Stunden pro Wochentag
   const out: { weekday: string; free_hours: number }[] = [];
   const wake = db.settings.wakeTime, bed = db.settings.bedTime;
   const [wh, wm] = wake.split(':').map(Number);
@@ -567,14 +564,14 @@ function freeHoursPerWeekday(db: AthleteDB): { weekday: string; free_hours: numb
   return out;
 }
 
-/** Datensparsamer Kontext fÃ¼r ChatGPT â€“ keine Titel, keine Ortsangaben. */
+/** Datensparsamer Kontext für ChatGPT – keine Titel, keine Ortsangaben. */
 export function buildQuickContext(db: AthleteDB): QuickContext {
   const since14 = iso(addDays(new Date(), -14));
   const weekStart = iso(addDays(new Date(), -((new Date().getDay() + 6) % 7)));
   const recent = db.trainings.filter(t => t.date >= since14);
   const week = db.trainings.filter(t => t.date >= weekStart);
 
-  // Ã˜ Schlaf der letzten 7 Tage
+  // Durchschnittlicher Schlaf der letzten 7 Tage
   const last7 = (db.recovery ?? []).filter(r => r.date >= iso(addDays(new Date(), -7)));
   const avgSleep = last7.length
     ? Math.round((last7.reduce((s, r) => s + (r.sleepHours ?? 0), 0) / last7.length) * 10) / 10
@@ -623,82 +620,6 @@ export function quickContextJson(db: AthleteDB): string {
 }
 
 /* =====================================================================
- * Importhistorie & Planversionierung (persistent im AsyncStorage)
- * ===================================================================== */
-
-export interface ImportRecord {
-  id: string;
-  /** ISO datetime */
-  imported_at: string;
-  plan_type: 'training_plan' | 'meal_plan' | 'weekly_schedule';
-  plan_name: string;
-  items_imported: number;
-  conflicts_detected: number;
-  status: 'imported' | 'partial' | 'discarded';
-  /** Roh-JSON des Plans (fÃ¼r Re-Import/Anzeige) */
-  raw?: string;
-}
-
-export interface PlanVersion {
-  id: string;
-  plan_type: ImportRecord['plan_type'];
-  name: string;
-  /** ISO datetime */
-  created_at: string;
-  raw: string;
-}
-
-const HISTORY_KEY = 'athleticos.ai.imports.v1';
-const VERSIONS_KEY = 'athleticos.ai.planversions.v1';
-
-async function readList<T>(key: string): Promise<T[]> {
-  try {
-    const raw = await AsyncStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T[]) : [];
-  } catch { return []; }
-}
-
-async function writeList<T>(key: string, list: T[]): Promise<void> {
-  await AsyncStorage.setItem(key, JSON.stringify(list));
-}
-
-export const getImportHistory = () => readList<ImportRecord>(HISTORY_KEY);
-export const getPlanVersions = () => readList<PlanVersion>(VERSIONS_KEY);
-
-/**
- * Speichert einen Import (historie) und versioniert den Plan.
- * Dedup: identischer Plan-Hash innerhalb 24h â†’ status "discarded".
- */
-export async function recordImport(rec: Omit<ImportRecord, 'id' | 'imported_at'>, rawPlan: string): Promise<ImportRecord> {
-  const history = await getImportHistory();
-  const now = Date.now();
-  const hash = rawPlan.replace(/\s/g, '');
-  const dup = history.find(h =>
-    (h.raw ?? '').replace(/\s/g, '') === hash && now - new Date(h.imported_at).getTime() < 864e5);
-  const record: ImportRecord = {
-    ...rec,
-    id: `${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-    imported_at: new Date().toISOString(),
-    status: dup ? 'discarded' : rec.status,
-  };
-  await writeList(HISTORY_KEY, [record, ...history].slice(0, 100));
-
-  // Versionierung: alte PlÃ¤ne bleiben erhalten
-  if (!dup) {
-    const versions = await getPlanVersions();
-    versions.unshift({
-      id: record.id,
-      plan_type: rec.plan_type,
-      name: rec.plan_name,
-      created_at: record.imported_at,
-      raw: rawPlan,
-    });
-    await writeList(VERSIONS_KEY, versions.slice(0, 50));
-  }
-  return record;
-}
-
-/* =====================================================================
  * Erweiterte Planvorschau-Validierung
  * ===================================================================== */
 
@@ -733,15 +654,15 @@ export function buildPlanPreview(
 
   if (planType === 'training_plan') {
     const p = plan as TrainingPlan;
-    if (!p.name) issues.push({ severity: 'warning', item: 'Plan', message: 'Kein Planname gesetzt â€“ wird "Importierter Trainingsplan" genannt.' });
+    if (!p.name) issues.push({ severity: 'warning', item: 'Plan', message: 'Kein Planname gesetzt – wird "Importierter Trainingsplan" genannt.' });
     for (const s of p.sessions) {
       if (!s.title) issues.push({ severity: 'error', item: 'Session', message: 'Einheit ohne Titel (Pflichtfeld).' });
       if (parseDayToIndex(s.day) === null)
-        issues.push({ severity: 'error', item: s.title || 'Session', message: `UngÃ¼ltiger Tag "${s.day}".` });
+        issues.push({ severity: 'error', item: s.title || 'Session', message: `Ungültiger Tag "${s.day}".` });
       if (s.duration_minutes !== undefined && (isNaN(s.duration_minutes) || s.duration_minutes <= 0))
-        issues.push({ severity: 'error', item: s.title || 'Session', message: `UngÃ¼ltige Dauer (${s.duration_minutes}).` });
+        issues.push({ severity: 'error', item: s.title || 'Session', message: `Ungültige Dauer (${s.duration_minutes}).` });
       if (s.start_time && !TIME_RE.test(s.start_time))
-        issues.push({ severity: 'error', item: s.title || 'Session', message: `UngÃ¼ltige Startzeit "${s.start_time}" (HH:MM erwartet).` });
+        issues.push({ severity: 'error', item: s.title || 'Session', message: `Ungültige Startzeit "${s.start_time}" (HH:MM erwartet).` });
       const uc = unknownCat(s.type);
       if (uc) issues.push({ severity: 'info', item: s.title || 'Session', message: uc });
     }
@@ -751,9 +672,9 @@ export function buildPlanPreview(
     for (const m of p.meals) {
       if (!m.title) issues.push({ severity: 'error', item: 'Mahlzeit', message: 'Mahlzeit ohne Titel (Pflichtfeld).' });
       if (parseDayToIndex(m.day) === null)
-        issues.push({ severity: 'error', item: m.title || 'Mahlzeit', message: `UngÃ¼ltiger Tag "${m.day}".` });
+        issues.push({ severity: 'error', item: m.title || 'Mahlzeit', message: `Ungültiger Tag "${m.day}".` });
       if (!['breakfast', 'lunch', 'dinner', 'snack'].includes(m.slot))
-        issues.push({ severity: 'warning', item: m.title || 'Mahlzeit', message: `Unbekanntes Zeitfenster "${m.slot}" â€“ wird "Mittag" zugeordnet.` });
+        issues.push({ severity: 'warning', item: m.title || 'Mahlzeit', message: `Unbekanntes Zeitfenster "${m.slot}" – wird "Mittag" zugeordnet.` });
     }
     meals = planToMeals(p, nextMondayRef());
   } else {
@@ -761,28 +682,28 @@ export function buildPlanPreview(
     for (const it of p.items) {
       if (!it.title) issues.push({ severity: 'error', item: 'Element', message: 'Element ohne Titel (Pflichtfeld).' });
       if (parseDayToIndex(it.day) === null)
-        issues.push({ severity: 'error', item: it.title || 'Element', message: `UngÃ¼ltiger Tag "${it.day}".` });
+        issues.push({ severity: 'error', item: it.title || 'Element', message: `Ungültiger Tag "${it.day}".` });
       if (it.start_time && !TIME_RE.test(it.start_time))
-        issues.push({ severity: 'error', item: it.title || 'Element', message: `UngÃ¼ltige Startzeit "${it.start_time}".` });
+        issues.push({ severity: 'error', item: it.title || 'Element', message: `Ungültige Startzeit "${it.start_time}".` });
       const uc = unknownCat(it.category);
       if (uc) issues.push({ severity: 'info', item: it.title || 'Element', message: uc });
     }
     events = weeklyPlanToEvents(p, nextMondayRef());
   }
 
-  // Konflikte & Ãœberschneidungen innerhalb des Plans selbst
+  // Konflikte & Überschneidungen innerhalb des Plans selbst
   const report = checkConflicts(events, existing);
   for (const c of report.conflicts) {
     issues.push({
       severity: 'warning', item: c.proposed.title,
-      message: `Ãœberschneidung mit bestehendem Termin â€ž${c.with.title}â€œ.`,
+      message: `Überschneidung mit bestehendem Termin „${c.with.title}“.`,
     });
   }
   for (let i = 0; i < events.length; i++) {
     for (let j = i + 1; j < events.length; j++) {
       const a = events[i], b = events[j];
       if (fromISODatetime(a.start) < fromISODatetime(b.end) && fromISODatetime(b.start) < fromISODatetime(a.end)) {
-        issues.push({ severity: 'warning', item: a.title, message: `Ãœberschneidung innerhalb des Plans mit â€ž${b.title}â€œ.` });
+        issues.push({ severity: 'warning', item: a.title, message: `Überschneidung innerhalb des Plans mit „${b.title}“.` });
       }
     }
   }
@@ -795,9 +716,3 @@ function nextMondayRef(): Date {
   const add = ((8 - d.getDay()) % 7) || 7;
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + add);
 }
-
-/** Async-Speicher fÃ¼r aiBridge-Funktionen */
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { checkConflicts } from './scheduler';
-import { fromISODatetime } from './date';
-

@@ -17,14 +17,33 @@ app/
   recovery.tsx          Recovery Center (Check-in, Erholungsscore)
   plan-studio.tsx       Älteres Plan Studio (Import/Export)
 qa/
-  ai-bridge.test.mjs    Logik-Tests (node qa/ai-bridge.test.mjs)
+  ai-bridge.test.mjs        Logik-Tests AI Bridge + Garmin
+  store-reactivity.test.mjs Regression: Store-Reaktivität (immutable Snapshots)
+  check-encoding.mjs        Mojibake-Wächter
 ```
+
+Details: siehe [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Versionsnummer
 
 `src/lib/version.ts` ist die Single Source of Truth. Mit jedem Patch `patch +1`
 (und bei Bedarf major/minor). Zusätzlich `version` in `app.json` und
 `package.json` gleich mitziehen. Anzeige: Profil → unten „ATHLETIC OS vX.Y.Z“.
+
+## QA
+
+```bash
+npm run typecheck   # TypeScript strikt
+npm run test        # 24 AI-Bridge-Tests + Encoding-Check
+node qa/store-reactivity.test.mjs
+```
+
+## Abnahme-Checkliste (auf dem Gerät)
+
+1. Termin anlegen → erscheint sofort in „Heute“ und Kalender
+2. App komplett schließen und neu starten → Daten noch da
+3. AI Coach → Garmin-JSON importieren → Schlafstunden tauchen im Recovery Center auf
+4. Tabs wechseln → keine Sprünge zum Startbildschirm; AI Coach/Recovery öffnen korrekt
 
 ## Schnellstart
 
@@ -151,45 +170,26 @@ node qa/ai-bridge.test.mjs
 Testet: alle 7 Exportformate (Envelope-Struktur), Quick-Context-
 Datensparsamkeit, Importvalidierung (Pflichtfelder, Tage, Zeiten),
 buildPlanPreview, Konflikt-/Überschneidungserkennung, Garmin-Payload-
-Validierung und Übernahme. Stand: 24/24 bestanden.
+Validierung und Übernahme. Zusätzlich: `store-reactivity.test.mjs`
+(immutable Snapshots) und `check-encoding.mjs` (Mojibake-Wächter).
 
 ## Architektur
 
-```
-app/                    Expo Router Screens (5 Bottom-Tabs, deutsch)
-  _layout.tsx           Tab-Navigation (Heute, Kalender, Training, Statistik, Profil)
-  index.tsx             Dashboard mit Tagesfortschritt + „Tag neu planen“
-  calendar.tsx          Terminverwaltung, Tag-/Wochenansicht, fest vs. flexibel
-  training.tsx          Laufen, Kraft, Rudern, Sprinten + Historie + PBs
-  stats.tsx             Diagramme (SVG): Trainingsminuten, Wochen, 5-km-Verlauf, Schlaf
-  profile.tsx           Schlaf, Ernährung, Aufgaben, Ziele & Einstellungen
-  plan-studio.tsx       AI Bridge: Plan-Import (JSON prüfen → Vorschau → übernehmen) + Exporte
-  recovery.tsx          Tägliches Check-in mit Erholungsscore und 7-Tage-Verlauf
-src/
-  theme/tokens.ts       Design-System: Farben (Strava-Orange auf OLED-Schwarz), Typo, Radien
-  lib/types.ts          Datenmodell (versionierte DB, Kategorien, Sportarten, Recovery)
-  lib/store.ts          Offline-First Persistenz (AsyncStorage) + CRUD + Bulk-Import + useDB()
-  lib/date.ts           Datums-/Zeithelfer
-  lib/scheduler.ts      Umplanung, Belastungswarnung, Konfliktprüfung (checkConflicts)
-  lib/aiBridge.ts       ATHLETIC OS Austauschformat v1: Validierung, Plan→Events/Meals, Exporte
-  lib/recovery.ts       Erholungsscore (Schlaf, Müdigkeit, Muskelkater, Belastung)
-  components/           UI-Bibliothek (Cards, Buttons, Pills, Charts, Icons)
-  components/saniStyle.tsx  SaniAlarmPlaner-Layoutmuster: StatTile, NextCard, BlockRow (.blk), Banner, ScoreBar
-```
+Siehe [ARCHITECTURE.md](ARCHITECTURE.md) – maßgeblich.
 
 ## Design
 
-- Dunkles OLED-freundliches Design (`#0A0B0D`) mit Karten auf `#141619`
-- Strava-Orange (`#FC5200`) als einziger Akzent, Kategoriefarben pro Sportart/Schule/Projekt
-- Große Zahlen, klare Typo-Hierarchie, abgerundete Karten, einhandbedienbar
+- Dunkles Design nach SaniAlarmPlaner-Layout: Kacheln/Hero-Cards dunkle Flächen (`#1C1D21`) auf tiefem Grund (`#0F1013`), Listenzeilen auf `#232529`
+- Strava-Orange (`#FC5200`) als Akzent, Kategoriefarben pro Sportart/Schule/Projekt
+- Werte groß & light (font-weight 300), klare Typo-Hierarchie, einhandbedienbar
 - Bottom-Tabs mit SVG-Icons (keine externen Icon-Pakete)
 
 ## Offline-First
 
-Alle Daten liegen lokal in AsyncStorage (versioniert, `normalize()`-Migration
-wie im SaniAlarmPlaner). Die App funktioniert komplett ohne Internet.
-Eine spätere Supabase-Sync-Schicht kann an `src/lib/store.ts` angedockt werden,
-ohne die UI anzupassen.
+Alle Daten liegen lokal in AsyncStorage (versioniert, `normalize()`-Reparatur,
+`.broken`-Backup bei defektem JSON, Flush beim Hintergrundwechsel). Die App
+funktioniert komplett ohne Internet. Eine spätere Supabase-Sync-Schicht kann
+an `src/lib/store.ts` angedockt werden, ohne die UI anzupassen.
 
 ## Roadmap
 
@@ -206,9 +206,16 @@ ohne die UI anzupassen.
 - [ ] Phase 6: Benachrichtigungen (expo-notifications), KI-Assistent
 - [ ] Android-Widgets (Nothing Phone)
 
-## Verwandtes Projekt
+## Offen (nicht simuliert)
 
-`../SaniAlarmPlaner` – der alte Dienstplaner (Web/Kotlin). Strukturen, die hier
+| Bereich | Stand |
+|---|---|
+| Garmin | Manueller JSON-Import (Schritte, Ruhepuls, Schlaf). `fetchFromGarminConnect()` wirft absichtlich – Live-Anbindung braucht Garmin-Entwicklerprogramm oder Health Connect + Backend |
+| Google Calendar | Nicht vorhanden (weder Code noch Abhängigkeit); OAuth gehört in ein Backend |
+| Benachrichtigungen | Einstellungen vorhanden, `expo-notifications` noch nicht integriert |
+| Wiederholungen/Stundenplan im Scheduler | `repeat` und `subjects` werden von Konflikterkennung/freier Zeit noch ignoriert – Voraussetzung für den Wochenplaner |
+
+## Verwandtes Projekt Strukturen, die hier
 weiterleben: versionierte DB mit Legacy-Import & Migration, Kategoriefarben,
 Fairness-/Belastungslogik (now `loadWarning`), Offline-First-Ansatz.
 

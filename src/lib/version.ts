@@ -8,7 +8,7 @@
 export const APP_VERSION = {
   major: 1,
   minor: 1,
-  patch: 0,
+  patch: 1,
   get version() { return `${this.major}.${this.minor}.${this.patch}`; },
   get label() { return `ATHLETIC OS v${this.version}`; },
 };
